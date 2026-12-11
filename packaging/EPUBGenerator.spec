@@ -5,7 +5,7 @@ from pathlib import Path
 from PyInstaller.utils.hooks import collect_all, collect_submodules
 
 root = Path(SPECPATH).parent
-datas = [(str(root / "static"), "static"), (str(root / "sites_config.json"), ".")]
+datas = [(str(root / "static"), "static"), (str(root / "sites_config.json"), "."), (str(root / "catalog.json"), ".")]
 binaries, hiddenimports = [], ["lxml.etree", "lxml._elementpath"]
 
 for package in ("playwright", "playwright_stealth", "ebooklib", "certifi"):

@@ -9,7 +9,9 @@ from urllib.parse import urldefrag
 from bs4 import BeautifulSoup
 from playwright_stealth import Stealth
 
+import adapters
 import jobstore
+import search as novel_search
 from detect import (
     chapter_list_from_click,
     check_chapters,
@@ -28,12 +30,16 @@ from web_to_epub import (
     build_page_url,
     create_epub,
     fetch_chapter,
+    fetch_chapter_fast,
+    fetch_html_fast,
     normalize_cover,
     open_page,
     render_chapter_document,
     validate_content_text,
     clean_chapter_html,
+    extract_content,
     extract_page_content,
+    normalize_content_text,
     page_selected_content_text,
     wait_for_valid_content,
 )
@@ -41,12 +47,14 @@ from web_to_epub import (
 MAX_LIST_PAGES = 400
 DOWNLOAD_TABS = 3
 MAX_CONSECUTIVE_FAILURES = 8
+FIRST_FAILURES_LIMIT = 4    # a book that has not saved a single chapter yet gives up sooner
 STOP_TEXT = {
     "rate_limited": "El sitio está limitando las peticiones. Espera unos minutos y pulsa «Continuar».",
-    "unreadable": "No se pudo leer el texto de varios capítulos seguidos. Revisa uno de los que faltan, corrige el texto si hace falta y pulsa «Continuar».",
+    "unreadable": "No se pudo leer el texto de los capítulos: es posible que esta novela use otra plantilla en esos capítulos. Pulsa «Analizar de nuevo» para que la app vuelva a buscar el texto, o «Continuar» si crees que fue algo puntual.",
 }
 PICK_TIMEOUT_SECONDS = 600
-REQUEST_INTERVAL = 2.0      # seconds between page requests, shared by all tabs
+REQUEST_INTERVAL = 1.2      # seconds between page requests, shared by all tabs
+LIST_PAGE_INTERVAL = 1.6    # chapter-list pages: there can be dozens, and sites cut off faster readers
 MAX_INTERVAL = 30.0
 RATE_LIMIT_ATTEMPTS = 8
 MAX_RATE_LIMIT_STREAK = 3
@@ -237,6 +245,14 @@ def sample_result(index: int, title: str, ok: bool, html: str, chars: int, reaso
 # --- Analyse a novel -----------------------------------------------------------
 
 
+async def list_page(page, task: Task, url: str, selector: str) -> str:
+    """One page of a chapter index: asked for from inside the open page (light and quick), else loaded normally."""
+    html = await fetch_html_fast(page, url)
+    if html is not None and extract_chapter_links(BeautifulSoup(html, "lxml"), url, selector):
+        return html
+    return await load(page, task, url, selector)
+
+
 async def collect_chapters(page, task: Task, url: str, selector: str, pattern: str, first_html: str, throttle: Throttle) -> list[dict]:
     first_soup = BeautifulSoup(first_html, "lxml")
     if not pattern:
@@ -246,7 +262,7 @@ async def collect_chapters(page, task: Task, url: str, selector: str, pattern: s
     for number in range(1, MAX_LIST_PAGES + 1):
         page_url = build_page_url(url, pattern, number)
         same_page = urldefrag(page_url)[0].rstrip("/") == urldefrag(url)[0].rstrip("/")
-        html = first_html if same_page else await with_backoff(task, throttle, lambda: load(page, task, page_url, selector))
+        html = first_html if same_page else await with_backoff(task, throttle, lambda: list_page(page, task, page_url, selector))
         links = extract_chapter_links(BeautifulSoup(html, "lxml"), page_url, selector)
         signature = tuple(link["url"] for link in links)
         if not links or signature in signatures:
@@ -290,23 +306,28 @@ async def analyze(context, task: Task, url: str, saved: dict, list_selector: str
         selector = list_selector or saved.get("chapter_list_selector", "")
         if not selector or not extract_chapter_links(soup, url, selector):
             selector = detect_chapter_list(soup, url)
-        if not selector or not extract_chapter_links(soup, url, selector):
-            raise UserError(
-                "No encontré una lista de capítulos en esta página. Usa la página donde aparece el índice de la novela. "
-                "Si la web pide iniciar sesión, hazlo en la ventana del navegador y vuelve a intentarlo."
-            )
+        generic = extract_chapter_links(soup, url, selector) if selector else []
 
-        pattern = saved.get("pagination_pattern", "") if selector == saved.get("chapter_list_selector") else ""
-        pattern = pattern or detect_pagination(soup, url)
-        throttle = Throttle()
-        chapters = await collect_chapters(page, task, url, selector, pattern, html, throttle)
+        throttle = Throttle(LIST_PAGE_INTERVAL)
+        pattern = ""
+        chapters = [] if list_selector else (await adapters.custom_chapters(page, url, html, generic) or [])
+        if chapters:
+            selector = ""  # this site's index comes from its own endpoint, not from a CSS selector
+            task.message = f"Leyendo la lista de capítulos… {len(chapters)} capítulos"
+        else:
+            if not generic:
+                raise UserError(
+                    "No encontré una lista de capítulos en esta página. Usa la página donde aparece el índice de la novela. "
+                    "Si la web pide iniciar sesión, hazlo en la ventana del navegador y vuelve a intentarlo."
+                )
+            pattern = saved.get("pagination_pattern", "") if selector == saved.get("chapter_list_selector") else ""
+            pattern = pattern or detect_pagination(soup, url)
+            chapters = await collect_chapters(page, task, url, selector, pattern, html, throttle)
         summary = check_chapters(chapters)
 
-        sample_index = min(1, len(chapters) - 1)
-        task.message = "Buscando el texto de los capítulos…"
-        await with_backoff(task, throttle, lambda: load(page, task, chapters[sample_index]["url"]))
-        text_selector = await find_content_selector(page, [content_selector, saved.get("content_selector", "")])
-        sample = await read_sample(page, text_selector, sample_index, chapters[sample_index]) if text_selector else None
+        text_selector, sample, consistent = await choose_text_selector(
+            page, task, throttle, chapters, [content_selector, saved.get("content_selector", "")]
+        )
 
         return {
             "book": book,
@@ -317,10 +338,61 @@ async def analyze(context, task: Task, url: str, saved: dict, list_selector: str
             "chapter_list_selector": selector,
             "pagination_pattern": pattern,
             "content_selector": text_selector,
+            "content_consistent": consistent,
             "sample": sample,
         }
     finally:
         await page.close()
+
+
+SAMPLE_CHAPTERS = 3
+
+
+def _text_in(html: str, selector: str) -> str:
+    try:
+        elements = BeautifulSoup(html, "lxml").select(selector)
+    except Exception:
+        return ""
+    return normalize_content_text(" ".join(el.get_text(" ") for el in elements))
+
+
+def sample_from_html(selector: str, index: int, chapter: dict, html: str) -> dict:
+    valid, reason, count, _ = validate_content_text(_text_in(html, selector), [])
+    content = clean_chapter_html(extract_content(html, selector, chapter["url"])[1])
+    return sample_result(index, chapter["title"], valid, content, count, reason)
+
+
+async def choose_text_selector(page, task: Task, throttle: "Throttle", chapters: list[dict], known: list[str]):
+    """Find the CSS selector of the chapter text by looking at SEVERAL chapters (first, middle, last).
+
+    Chapters of one novel are not always built the same way (a site changes its template over time), so a selector
+    that only works on one chapter would fail on the rest. Returns ``(selector, sample, works_on_all_samples)``.
+    """
+    positions = sorted({0, len(chapters) // 2, len(chapters) - 1})[:SAMPLE_CHAPTERS]
+    pages = []
+    for number, index in enumerate(positions, start=1):
+        task.message = f"Buscando el texto de los capítulos… ({number} de {len(positions)})"
+        html = await with_backoff(task, throttle, lambda: load(page, task, chapters[index]["url"]))
+        pages.append((index, html))
+
+    candidates = list(dict.fromkeys(
+        [s for s in known if s] + [c for c in (detect_content_selector(h) for _, h in pages) if c]
+    ))
+
+    def works(selector: str, html: str) -> bool:
+        return validate_content_text(_text_in(html, selector), [])[0]
+
+    scored = [(sum(works(c, h) for _, h in pages), -rank, c) for rank, c in enumerate(candidates)]
+    best = max(scored, default=(0, 0, ""))
+    if best[0] > 0:
+        index, html = pages[0]
+        return best[2], sample_from_html(best[2], index, chapters[index], html), best[0] == len(pages)
+
+    # Nothing reads from the page source (the text is built by scripts): check live on the chapter left open.
+    live = await find_content_selector(page, known)
+    index = pages[-1][0]
+    sample = await read_sample(page, live, index, chapters[index]) if live else None
+    return live, sample, bool(sample and sample["ok"])
 
 
 async def find_content_selector(page, known: list[str]) -> str:
@@ -335,6 +407,22 @@ async def read_sample(page, selector: str, index: int, chapter: dict) -> dict:
     content = clean_chapter_html(await extract_page_content(page, selector, chapter["url"]))
     valid, reason, count, _ = validate_content_text(await page_selected_content_text(page, selector), [])
     return sample_result(index, chapter["title"], valid, content, count, reason)
+
+
+# --- Search a website's novels ----------------------------------------------------
+
+
+async def search_site(context, task: Task, url: str) -> list[dict]:
+    """Open a site's search (or popular) page and list the novels on it."""
+    page = await new_page(context)
+    try:
+        task.message = "Buscando…"
+        html = await load(page, task, url)
+        await page.wait_for_timeout(1500)  # covers and cards that appear a moment after loading
+        html = await page.content()
+        return novel_search.parse_results(html, url)
+    finally:
+        await page.close()
 
 
 # --- Test chapters ---------------------------------------------------------------
@@ -415,7 +503,7 @@ async def run_pool(context, task: Task, job: dict, indexes: list[int]) -> str:
     def stopped() -> str:
         if state["limited"] >= MAX_RATE_LIMIT_STREAK:
             return "rate_limited"
-        if state["unreadable"] >= MAX_CONSECUTIVE_FAILURES:
+        if state["unreadable"] >= (MAX_CONSECUTIVE_FAILURES if job["results"] else FIRST_FAILURES_LIMIT):
             return "unreadable"
         return ""
 
@@ -423,8 +511,25 @@ async def run_pool(context, task: Task, job: dict, indexes: list[int]) -> str:
         task.blocked = True
         task.message = BLOCKED_MESSAGE
 
+    async def read(page, chapter, fast):
+        """The quick way (HTML asked from inside the page) when it works for this site, else the full page load."""
+        url, selector = chapter["url"], job["content_selector"]
+        if fast["on"] and fast["primed"]:
+            got = await fetch_chapter_fast(page, url, selector, validated)
+            if got is not None:
+                fast["misses"] = 0
+                return got, None
+            fast["misses"] += 1
+            if fast["misses"] >= 2:
+                fast["on"] = False  # this site builds its text with scripts: stop trying the quick way
+        result = await fetch_chapter(page, url, selector, validated, on_blocked=on_blocked)
+        if result[0] is not None:
+            fast["primed"] = True  # the tab now sits on the site, so it can ask for the next ones from there
+        return result
+
     async def worker():
         page = await new_page(context, block_assets=True)
+        fast = {"on": True, "primed": False, "misses": 0}
         try:
             while not stopped():
                 try:
@@ -434,9 +539,7 @@ async def run_pool(context, task: Task, job: dict, indexes: list[int]) -> str:
                 chapter = job["chapters"][index]
                 task.message = chapter["title"] or f"Capítulo {index + 1}"
                 try:
-                    ok, failure = await with_backoff(task, throttle, lambda: fetch_chapter(
-                        page, chapter["url"], job["content_selector"], validated, on_blocked=on_blocked
-                    ))
+                    ok, failure = await with_backoff(task, throttle, lambda: read(page, chapter, fast))
                 except RateLimited:
                     ok, failure = None, {"reason": "rate limited", "character_count": 0, "html": ""}
                 task.blocked = False
@@ -458,8 +561,35 @@ async def run_pool(context, task: Task, job: dict, indexes: list[int]) -> str:
     return stopped()
 
 
+async def repair_selector(context, task: Task, job: dict) -> bool:
+    """Make sure the saved text selector really reads the chapters still missing; if not, find it again.
+
+    A book can have been set up from a chapter built differently from the rest. Returns True when it was changed."""
+    missing = missing_chapters(job)
+    if not missing:
+        return False
+    page = await new_page(context, block_assets=True)
+    try:
+        throttle = Throttle(LIST_PAGE_INTERVAL)
+        task.message = "Comprobando que el texto de los capítulos se lee bien…"
+        probe = job["chapters"][missing[0]]["url"]
+        html = await with_backoff(task, throttle, lambda: load(page, task, probe))
+        if validate_content_text(_text_in(html, job["content_selector"]), [])[0]:
+            return False
+        selector, _sample, _consistent = await choose_text_selector(page, task, throttle, job["chapters"], [])
+        if selector and selector != job["content_selector"]:
+            job["content_selector"] = selector
+            await asyncio.to_thread(jobstore.save_meta, job)
+            return True
+        return False
+    finally:
+        await page.close()
+
+
 async def download(context, task: Task, job: dict, indexes: list[int]) -> dict:
     """Download *indexes* and write the EPUB with everything saved so far, even if the run stopped early."""
+    if not job["results"] or "otra plantilla" in job.get("stopped", ""):
+        await repair_selector(context, task, job)
     stopped = await run_pool(context, task, job, indexes)
     if not job["results"]:
         raise UserError(STOP_TEXT.get(stopped, "No se pudo leer ningún capítulo, así que no se creó el EPUB."))

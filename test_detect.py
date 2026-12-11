@@ -158,5 +158,30 @@ class ChapterCheckTests(unittest.TestCase):
         self.assertEqual(chapters[1]["warnings"], ["Título repetido"])
 
 
+
+class RandomIdListTests(unittest.TestCase):
+    """A WordPress 'List Category Posts' list: numeric classes, per-load random ids, a paginator next to the links."""
+
+    def page(self, token):
+        items = "".join(f'<li class="{n}"><a href="/novela/capitulo-{n}/">Capítulo {n}</a></li>' for n in range(70, 0, -1))
+        pager = "".join(f"<li><a href='/n/?lcp_page0={n}'>{n}</a></li>" for n in range(2, 7))
+        return (
+            f'<body><div><p><span><ul class="lcp_catlist-27" id="lcp_instance_{token}">'
+            f'<ul class="lco30" id="lcp_instance_{token[::-1]}">{items}</ul>'
+            f"<ul id='lcp_paginator_{token}'>{pager}</ul></ul></span></p></div></body>"
+        )
+
+    def test_selector_keeps_working_when_the_random_ids_change(self):
+        from bs4 import BeautifulSoup
+        from detect import detect_chapter_list, extract_chapter_links
+
+        base = "https://x.test/n/?lcp_page0=1"
+        selector = detect_chapter_list(BeautifulSoup(self.page("7d929d03d730"), "lxml"), base)
+        for token in ("7d929d03d730", "aee35defb238"):
+            links = extract_chapter_links(BeautifulSoup(self.page(token), "lxml"), base, selector)
+            self.assertEqual(len(links), 70, selector)
+            self.assertTrue(all(link["title"].startswith("Capítulo") for link in links))  # no paginator numbers
+
+
 if __name__ == "__main__":
     unittest.main()

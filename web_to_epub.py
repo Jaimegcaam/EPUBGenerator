@@ -19,7 +19,8 @@ CONTENT_LENGTH_RATIO = 0.25
 CONTENT_WAIT_TIMEOUT_MS = 30_000
 CHAPTER_FETCH_ATTEMPTS = 2
 PROTECTION_WAIT_SECONDS = 300
-BACKGROUND_CHECK_SECONDS = 20
+CHECK_GRACE_SECONDS = 25
+EMPTY_GIVE_UP_SECONDS = 8
 RATE_LIMIT_MARKERS = ("too many requests", "rate limited", "rate limit exceeded", "error 1015")
 LOADING_TEXT_MARKERS = (
     "waiting for content to load",
@@ -121,6 +122,10 @@ def is_cloudflare_challenge(html: str, required_selector: str = "") -> bool:
         return True
     if "performing security verification" in normalized_body:
         return True
+    if "attention required" in title and "cloudflare" in title:  # Cloudflare's "you have been blocked" page
+        return True
+    if len(normalized_body) < 1500 and ("verify you are human" in normalized_body or "checking your browser" in normalized_body):
+        return True
     return "challenges.cloudflare.com" in html and len(normalized_body) < 1000
 
 
@@ -160,30 +165,37 @@ async def open_page(page, url: str, selector: str = "", on_blocked=None, timeout
     except Exception:
         pass
 
-    background = getattr(getattr(page, "context", None), "epubgen_headless", False)
-    if background:
-        timeout_s = BACKGROUND_CHECK_SECONDS  # many checks pass by themselves; if not, a person is needed
+    context = getattr(page, "context", None)
+    reveal, conceal = getattr(context, "epubgen_reveal", None), getattr(context, "epubgen_conceal", None)
     deadline = time.monotonic() + timeout_s
-    notified = False
-    while True:
-        try:
-            html = await page.content()
-        except Exception:
-            # The page is navigating (typically right after the check is solved).
-            await page.wait_for_timeout(1000)
-            continue
-        if is_rate_limit_page(html):
-            raise RateLimited()
-        if not is_cloudflare_challenge(html, selector):
-            return html
-        if not notified:
-            notified = True
-            await page.bring_to_front()
-            if on_blocked:
-                on_blocked()
-        if time.monotonic() > deadline:
-            raise (NeedsHuman if background else ProtectionTimeout)("security check not completed")
-        await page.wait_for_timeout(1500)
+    grace_ends = time.monotonic() + CHECK_GRACE_SECONDS  # many checks pass by themselves; a person is the last resort
+    revealed = False
+    try:
+        while True:
+            try:
+                html = await page.content()
+            except Exception:
+                # The page is navigating (typically right after the check is solved).
+                await page.wait_for_timeout(1000)
+                continue
+            if is_rate_limit_page(html):
+                raise RateLimited()
+            if not is_cloudflare_challenge(html, selector):
+                return html
+            if not revealed and time.monotonic() > grace_ends:
+                revealed = True
+                if reveal is not None:
+                    await reveal(page)  # window on screen, in front
+                else:
+                    await page.bring_to_front()
+                if on_blocked:
+                    on_blocked()
+            if time.monotonic() > deadline:
+                raise ProtectionTimeout("security check not completed")
+            await page.wait_for_timeout(1500)
+    finally:
+        if revealed and conceal is not None:
+            await conceal()  # solved (or given up): the window goes away again
 
 
 async def page_selected_content_text(page, selector: str) -> str:
@@ -228,7 +240,8 @@ async def extract_page_content(page, selector: str, base_url: str) -> str:
 
 async def wait_for_valid_content(page, selector: str, validated_lengths: list[int], timeout_ms: int = CONTENT_WAIT_TIMEOUT_MS):
     """Poll the selected content until it passes the generic chapter validator."""
-    deadline = time.monotonic() + (timeout_ms / 1000)
+    started = time.monotonic()
+    deadline = started + (timeout_ms / 1000)
     last_reason = "content selector not found"
     last_count = 0
     required_minimum = content_minimum(validated_lengths)
@@ -243,7 +256,9 @@ async def wait_for_valid_content(page, selector: str, validated_lengths: list[in
         except Exception:
             last_reason = "content selector not found"
 
-        if time.monotonic() >= deadline:
+        now = time.monotonic()
+        if now >= deadline or (last_count == 0 and now - started >= EMPTY_GIVE_UP_SECONDS):
+            # nothing at all under the selector after a few seconds: waiting longer only wastes time
             return False, last_reason, last_count, required_minimum
         await page.wait_for_timeout(500)
 
@@ -302,7 +317,101 @@ async def fetch_chapter(
     }
 
 
+FAST_FETCH_SCRIPT = """async (url) => {
+    const response = await fetch(url, {credentials: 'include', headers: {'Accept': 'text/html'}});
+    return {status: response.status, retry: response.headers.get('retry-after') || '', text: await response.text()};
+}"""
+
+
+async def fetch_chapter_fast(page, url: str, selector: str, validated_lengths: list[int]):
+    """Read a chapter by asking for its HTML from inside an already-open page of the same site.
+
+    Much lighter than loading the page in the browser (no scripts, images or waiting). Returns
+    ``{"html", "chars"}`` or ``None`` when this way does not give valid text (the text is built by scripts, the
+    site wants a check…): the caller then loads the page normally. Raises RateLimited when the site says so.
+    """
+    try:
+        response = await page.evaluate(FAST_FETCH_SCRIPT, url)
+    except Exception:
+        return None  # another origin, a network hiccup…
+    status = response.get("status", 0)
+    if status == 429:
+        retry = response.get("retry", "")
+        raise RateLimited(float(retry) if retry.isdigit() else 0)
+    html = response.get("text", "")
+    if status >= 400 or not html or is_rate_limit_page(html) and status != 200:
+        return None
+    if is_cloudflare_challenge(html, selector):
+        return None
+    if is_rate_limit_page(html):
+        raise RateLimited()
+    soup = BeautifulSoup(html, "lxml")
+    try:
+        elements = soup.select(selector)
+    except Exception:
+        return None
+    text = normalize_content_text(" ".join(el.get_text(" ") for el in elements))
+    valid, _reason, count, _minimum = validate_content_text(text, validated_lengths)
+    if not valid:
+        return None
+    validated_lengths.append(count)
+    return {"html": clean_chapter_html(extract_content(html, selector, url)[1]), "chars": count}
+
+
+async def fetch_html_fast(page, url: str):
+    """The HTML of *url* asked for from inside the open page (same site), or ``None`` if that does not work.
+    Raises RateLimited when the site says to slow down."""
+    try:
+        response = await page.evaluate(FAST_FETCH_SCRIPT, url)
+    except Exception:
+        return None
+    status = response.get("status", 0)
+    if status == 429:
+        retry = response.get("retry", "")
+        raise RateLimited(float(retry) if retry.isdigit() else 0)
+    html = response.get("text", "")
+    if status != 200 or not html or is_cloudflare_challenge(html):
+        return None
+    if is_rate_limit_page(html):
+        raise RateLimited()
+    return html
+
+
 # --- Chapter HTML ------------------------------------------------------------
+
+
+# Blocks that sit inside the chapter container but are not story: bookmark boxes, banners, share buttons, comments…
+JUNK_BLOCK = re.compile(
+    r"(?<![a-z])(ads?|adsbygoogle|advert\w*|banner|share|sharing|social|modal|popup|bookmark\w*|cbxwpbk\w*|newsletter|"
+    r"subscribe|donat\w*|patreon|related|breadcrumb\w*|comments?|chapter-?nav\w*|nav-?links?|login|footer|"
+    r"sponsor\w*|promo\w*|app-?download|rating|reactions?)(?![a-z])",
+    re.I,
+)
+DOMAIN_ONLY = re.compile(r"^(?:https?://)?(?:www\.)?[\w-]+(?:\.[\w-]+)+/?$")
+
+
+def _is_junk_block(tag) -> bool:
+    labels = [*(tag.get("class") or []), tag.get("id") or ""]
+    return any(JUNK_BLOCK.search(label) for label in labels if isinstance(label, str))
+
+
+def _strip_trailing_noise(soup) -> None:
+    """Empty blocks and lone site-address watermarks left at the very end of the text."""
+    root = soup.body or soup
+    while True:
+        last = next((c for c in reversed(root.contents) if not (isinstance(c, str) and not c.strip())), None)
+        if last is None:
+            return
+        if getattr(last, "name", None) in ("div", "span", "section") and len(root.contents) == 1:
+            root = last  # one wrapper around everything: clean inside it
+            continue
+        text = last.get_text(" ", strip=True) if hasattr(last, "get_text") else str(last).strip()
+        if not text and not getattr(last, "find", lambda *a, **k: None)("img"):
+            last.extract()
+        elif DOMAIN_ONLY.match(text):
+            last.extract()
+        else:
+            return
 
 
 def clean_chapter_html(html: str) -> str:
@@ -310,6 +419,11 @@ def clean_chapter_html(html: str) -> str:
     soup = BeautifulSoup(html or "", "lxml")
     for tag in soup.find_all(REMOVED_TAGS):
         tag.decompose()
+    top = soup.body.find(True, recursive=False) if soup.body else None
+    for tag in soup.find_all(True):
+        if tag is not top and not getattr(tag, "decomposed", False) and _is_junk_block(tag):
+            tag.decompose()
+    _strip_trailing_noise(soup)
     for tag in soup.find_all(True):
         tag.attrs = {name: value for name, value in tag.attrs.items() if name in KEPT_ATTRIBUTES}
     for paragraph in soup.find_all("p"):

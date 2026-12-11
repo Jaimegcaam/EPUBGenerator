@@ -7,6 +7,10 @@ import paths
 import workflows
 RealThrottle = workflows.Throttle
 
+
+async def _no_repair(*_args):
+    return False
+
 from web_to_epub import (
     CHAPTER_FETCH_ATTEMPTS,
     RateLimited,
@@ -203,7 +207,8 @@ class DownloadTests(unittest.IsolatedAsyncioTestCase):
 
         task = workflows.Task("download")
         with patch.object(workflows, "new_page", fake_new_page), patch.object(workflows, "fetch_chapter", fake_fetch), \
-                patch.object(workflows, "Throttle", lambda: RealThrottle(interval=0)), \
+                patch.object(workflows, "repair_selector", _no_repair), \
+                patch.object(workflows, "Throttle", lambda *_: RealThrottle(interval=0)), \
                 patch.object(RealThrottle, "limited", return_value=0.0):
             return await workflows.download(None, task, job, list(range(len(job["chapters"]))))
 
@@ -220,7 +225,7 @@ class DownloadTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual(summary["saved"], 5)
         self.assertEqual(summary["missing"], 25)
-        self.assertIn("corrige el texto", summary["stopped"])
+        self.assertIn("otra plantilla", summary["stopped"])
         self.assertEqual(workflows.missing_chapters(job)[0], 5)
 
     async def test_rate_limit_stops_the_run_with_a_partial_epub(self):
@@ -253,7 +258,8 @@ class DownloadTests(unittest.IsolatedAsyncioTestCase):
             async def fake_new_page(*_a, **_k): return P()
             async def fake_fetch(_p, url, *_a, **_k): return behaviour(int(url.rsplit("/", 1)[1]))
             with patch.object(workflows, "new_page", fake_new_page), patch.object(workflows, "fetch_chapter", fake_fetch), \
-                    patch.object(workflows, "Throttle", lambda: RealThrottle(interval=0)):
+                    patch.object(workflows, "repair_selector", _no_repair), \
+                    patch.object(workflows, "Throttle", lambda *_: RealThrottle(interval=0)):
                 summary = await workflows.download(None, task, job, workflows.missing_chapters(job))
 
         self.assertEqual(sorted(fetched), [1, 3])

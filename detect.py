@@ -41,9 +41,12 @@ def _ancestors(tag: Tag) -> list[Tag]:
     return chain
 
 
+UNSTABLE_ID = re.compile(r"[0-9a-f]{8,}$|\d{4,}")  # random suffixes that change on every page load
+
+
 def _safe_id(tag: Tag) -> str:
     value = tag.get("id", "")
-    return value if isinstance(value, str) and SAFE_NAME.match(value) else ""
+    return value if isinstance(value, str) and SAFE_NAME.match(value) and not UNSTABLE_ID.search(value) else ""
 
 
 def _select(soup: BeautifulSoup, selector: str) -> list[Tag]:
@@ -57,6 +60,43 @@ def _same_elements(found: list[Tag], wanted: list[Tag]) -> bool:
     return {id(el) for el in found} == {id(el) for el in wanted}
 
 
+LOOSE_CLASS = re.compile(r"^([A-Za-z_][\w]*?[-_])\d+$")      # lcp_catlist-27  -> prefix "lcp_catlist-"
+LOOSE_ID = re.compile(r"^([A-Za-z_][\w-]*?[-_])[0-9a-f]{6,}$|^([A-Za-z_][\w-]*?[-_])\d+$")  # lcp_instance_7d92… -> "lcp_instance_"
+
+
+def _loose_signature(tag: Tag) -> str:
+    """Like ``_signature`` but keeps classes/ids that end in a number or hash as prefix matches."""
+    parts = [_signature(tag)]
+    for name in tag.get("class", []):
+        match = LOOSE_CLASS.match(name)
+        if match:
+            parts.append(f'[class*="{match.group(1)}"]')
+            break
+    tag_id = tag.get("id", "")
+    match = LOOSE_ID.match(tag_id) if isinstance(tag_id, str) else None
+    if match:
+        parts.append(f'[id^="{match.group(1) or match.group(2)}"]')
+    return "".join(parts)
+
+
+def _common_ancestor(elements: list[Tag]) -> Tag:
+    shared = [first for first in [elements[0]] + _ancestors(elements[0])]
+    for el in elements[1:]:
+        ancestors = {id(a) for a in [el] + _ancestors(el)}
+        shared = [a for a in shared if id(a) in ancestors]
+    return shared[0]
+
+
+def _structural_path(node: Tag) -> list[str]:
+    path = []
+    while node is not None and node.name not in ("[document]", "html"):
+        siblings = node.parent.find_all(node.name, recursive=False) if node.parent else [node]
+        position = next((i for i, s in enumerate(siblings, start=1) if s is node), 1)
+        path.append(f"{node.name}:nth-of-type({position})")
+        node = node.parent
+    return list(reversed(path))
+
+
 def build_selector(soup: BeautifulSoup, elements: list[Tag], tail: str = "") -> str:
     """Shortest readable selector matching exactly *elements*.
 
@@ -67,8 +107,14 @@ def build_selector(soup: BeautifulSoup, elements: list[Tag], tail: str = "") -> 
     chain = _ancestors(first)
     own = tail or _signature(first)
 
+    wanted_links = {el.get("href") for el in elements} if tail else None
+
     def matches(selector: str) -> bool:
-        return _same_elements(_select(soup, selector), elements)
+        found = _select(soup, selector)
+        if wanted_links is not None:
+            # A row often links the same chapter twice (title and date): what matters is the set of addresses.
+            return {el.get("href") for el in found} == wanted_links
+        return _same_elements(found, elements)
 
     if not tail and _safe_id(first) and matches(f"#{first['id']}"):
         return f"#{first['id']}"
@@ -77,19 +123,24 @@ def build_selector(soup: BeautifulSoup, elements: list[Tag], tail: str = "") -> 
             return f"#{ancestor['id']} {own}"
     if not tail and matches(own):
         return own
-    for depth in range(1, len(chain) + 1):
-        candidate = " ".join([_signature(a) for a in reversed(chain[:depth])] + [own])
+    for signature in (_signature, _loose_signature):
+        for depth in range(1, len(chain) + 1):
+            candidate = " ".join([signature(a) for a in reversed(chain[:depth])] + [own])
+            if matches(candidate):
+                return candidate
+
+    # Last resort: the exact path down to the elements' common container, then "everything of that shape inside it".
+    container = _common_ancestor(elements)
+    base = " > ".join(_structural_path(container))
+    below, node = [], first
+    while node is not container and node is not None:
+        below.append(own if node is first else node.name)
+        node = node.parent
+    for joiner in (" > ", " "):
+        candidate = base + joiner + joiner.join(reversed(below))
         if matches(candidate):
             return candidate
-
-    # Last resort: an exact structural path.
-    path, node = [], first
-    while node is not None and node.name not in ("[document]", "html"):
-        siblings = node.parent.find_all(node.name, recursive=False) if node.parent else [node]
-        position = next((i for i, s in enumerate(siblings, start=1) if s is node), 1)
-        path.append(f"{node.name}:nth-of-type({position})")
-        node = node.parent
-    return " > ".join(reversed(path))
+    return " > ".join(_structural_path(first))
 
 
 # --- Chapter list --------------------------------------------------------------
@@ -143,7 +194,7 @@ def detect_chapter_list(soup: BeautifulSoup, base_url: str) -> str:
         chain = _ancestors(a)
         if any(p.name in SKIPPED_ANCESTORS for p in chain):
             continue
-        key = (_signature(a), *[_signature(p) for p in chain])
+        key = (_signature(a), *[_loose_signature(p) for p in chain])
         groups[key].append((a, url))
 
     best_selector, best_score = "", 0.0
@@ -174,10 +225,10 @@ def chapter_list_from_click(soup: BeautifulSoup, clicked: Tag, base_url: str) ->
         anchor = clicked.find("a", href=True)
     if anchor is None or not _usable_link(anchor, base_url):
         return ""
-    key = (_signature(anchor), *[_signature(p) for p in _ancestors(anchor)])
+    key = (_signature(anchor), *[_loose_signature(p) for p in _ancestors(anchor)])
     members = [
         a for a in soup.find_all("a", href=True)
-        if _usable_link(a, base_url) and (_signature(a), *[_signature(p) for p in _ancestors(a)]) == key
+        if _usable_link(a, base_url) and (_signature(a), *[_loose_signature(p) for p in _ancestors(a)]) == key
     ]
     if len(members) < MIN_LIST_LINKS:
         return ""

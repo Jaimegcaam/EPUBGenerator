@@ -15,7 +15,11 @@
       <li data-step="2">Revisar</li>
       <li data-step="3">Descargar</li>
     </ol>
-    <button id="open-settings" class="link" type="button">Ajustes de correo</button>
+    <nav class="top-links" aria-label="Secciones">
+      <button id="open-explore" class="link" type="button" data-goto="explore">Explorar</button>
+      <button id="open-queue" class="link" type="button" data-goto="download">Descargas<span id="queue-count"></span></button>
+      <button id="open-settings" class="link" type="button">Ajustes de correo</button>
+    </nav>
   </header>
 
   <div id="status" class="status" role="status" hidden>
@@ -35,7 +39,7 @@
   <main>
     <!-- 1 · Dirección -->
     <section id="screen-start" class="screen start">
-      <h1>Convierte una novela web en un libro EPUB</h1>
+      <h1>Una novela web, hecha libro.</h1>
       <p class="lead">Pega la dirección de la página donde aparece la lista de capítulos.</p>
       <form id="start-form" class="start-form">
         <label class="sr-only" for="url">Dirección de la novela</label>
@@ -44,6 +48,14 @@
       </form>
       <p id="start-error" class="message bad" hidden></p>
       <p class="hint">La app lee la página en segundo plano. Solo si la web pide una verificación se abrirá una ventana, que se cierra sola al terminar.</p>
+
+      <div class="cover deco" aria-hidden="true">
+        <span class="c-kicker">EPUB</span>
+        <span class="c-title">Tu próxima novela</span>
+        <span class="c-author">Autor · Web de origen</span>
+      </div>
+
+      <p class="hint explore-link">¿No sabes qué leer? <button type="button" class="link" data-goto="explore">Explora el catálogo de cada web</button></p>
 
       <div id="unfinished" class="panel unfinished" hidden>
         <h3>Descargas sin terminar</h3>
@@ -58,7 +70,7 @@
         <div class="chapters-col">
           <div class="col-head">
             <div>
-              <h2>Capítulos</h2>
+              <h2>Índice</h2>
               <p id="chapters-summary" class="muted"></p>
             </div>
             <div class="actions">
@@ -91,7 +103,7 @@
             <div class="book-grid">
               <div class="cover-box">
                 <div id="cover-img" class="cover-img" role="img" aria-label="Portada del libro" hidden></div>
-                <div id="cover-empty" class="cover-empty">Sin portada</div>
+                <div id="cover-empty" class="cover cover-empty" aria-hidden="true">Sin portada</div>
                 <div class="cover-actions">
                   <button id="cover-change" class="link" type="button">Cambiar</button>
                   <button id="cover-remove" class="link" type="button">Quitar</button>
@@ -109,27 +121,27 @@
             </div>
           </div>
 
-          <div class="panel">
-            <div class="panel-head">
-              <h3>Texto de los capítulos</h3>
-              <span id="content-state" class="state"></span>
-            </div>
-            <div class="actions">
-              <button id="test" class="secondary" type="button">Probar 3 capítulos</button>
-              <button id="fix-content" class="secondary" type="button">Corregir texto</button>
-            </div>
-            <ul id="test-results" class="results" hidden></ul>
-          </div>
-
           <div class="panel preview">
             <div class="panel-head">
               <h3>Así quedará</h3>
               <span id="preview-meta" class="muted"></span>
+              <button id="test" class="secondary small" type="button">Probar 3 capítulos</button>
             </div>
             <p id="preview-empty" class="muted">Pulsa un capítulo de la lista para ver su texto.</p>
             <p id="preview-warning" class="message warn" hidden></p>
             <iframe id="preview-frame" title="Vista previa del capítulo" sandbox="" hidden></iframe>
           </div>
+          <div class="panel content-band">
+            <div class="panel-head">
+              <h3>Texto de los capítulos</h3>
+              <span id="content-state" class="state"></span>
+            </div>
+            <div class="actions">
+              <button id="fix-content" class="secondary" type="button">Corregir texto</button>
+            </div>
+            <ul id="test-results" class="results" hidden></ul>
+          </div>
+
         </aside>
       </div>
 
@@ -142,56 +154,45 @@
       </div>
     </section>
 
-    <!-- 3 · Descargar -->
-    <section id="screen-download" class="screen download" hidden>
-      <div id="download-working">
-        <h1>Descargando capítulos</h1>
-        <div class="progress" aria-hidden="true"><div id="progress-fill"></div></div>
-        <p id="progress-text" class="lead"></p>
-        <p id="progress-current" class="muted truncate"></p>
-        <p class="hint">Si cancelas o algo falla, lo ya descargado se guarda y podrás continuar después.</p>
-        <div class="actions"><button id="download-cancel" class="secondary" type="button">Cancelar</button></div>
+    <!-- 3 · Descargas -->
+    <section id="screen-download" class="screen queue-screen" hidden>
+      <div class="col-head">
+        <div>
+          <h1 class="sr-only">Descargas</h1>
+          <h2>Descargas</h2>
+          <p id="queue-summary" class="muted"></p>
+        </div>
+        <div class="actions"><button id="queue-new" class="secondary q-btn" type="button" data-goto="start">Añadir otra novela</button></div>
       </div>
+      <p id="queue-empty" class="hint">Aún no hay descargas. Elige una novela y pulsa «Crear EPUB»: se descargan en segundo plano y puedes añadir más.</p>
+      <ul id="queue" class="queue"></ul>
+    </section>
 
-      <div id="download-done" hidden>
-        <h1 id="done-title"></h1>
-        <p id="done-text" class="lead"></p>
-        <p id="done-path" class="hint"></p>
-        <div class="actions">
-          <a id="download-link" class="button primary" href="#" hidden>Descargar EPUB</a>
-          <button id="show-folder" class="secondary" type="button" hidden>Abrir carpeta</button>
-          <button id="save-as" class="secondary" type="button" hidden>Guardar una copia…</button>
-          <button id="restart" class="secondary" type="button">Otra novela</button>
-        </div>
-
-        <div id="mail-panel" class="panel mail">
-          <h3>Enviar por correo</h3>
-          <div id="mail-ready" hidden>
-            <label for="mail-to">Enviar a</label>
-            <div class="inline">
-              <input id="mail-to" type="text" inputmode="email" autocomplete="off" spellcheck="false">
-              <button id="mail-send" class="primary" type="button">Enviar</button>
-            </div>
-            <p class="hint">También puedes usar la dirección de tu Kindle para leerlo allí.</p>
-          </div>
-          <div id="mail-setup" hidden>
-            <p class="muted">Configura tu correo una vez y podrás recibir tus libros con un clic.</p>
-            <button id="mail-configure" class="secondary" type="button">Configurar correo</button>
-          </div>
-          <p id="mail-result" class="message" hidden></p>
-        </div>
-
-        <div id="failures" class="panel failures" hidden>
-          <h3 id="failures-title"></h3>
-          <ul id="failures-list" class="results"></ul>
-          <button id="retry" class="secondary" type="button">Continuar con lo que falta</button>
+    <!-- Explorar -->
+    <section id="screen-explore" class="screen explore-screen" hidden aria-labelledby="explore-title">
+      <div class="col-head">
+        <div>
+          <h2 id="explore-title">Explorar</h2>
+          <p class="muted">Elige una web y muévete por su catálogo, como si estuvieras en ella.</p>
         </div>
       </div>
-
-      <p id="download-error" class="message bad" hidden></p>
-      <div class="actions">
-        <button id="download-back" class="secondary" type="button" hidden>Volver</button>
+      <div id="site-chips" class="chips" role="group" aria-label="Webs de novelas"></div>
+      <p id="site-note" class="hint" hidden></p>
+      <div class="explore-bar">
+        <div id="section-chips" class="chips" role="group" aria-label="Secciones"></div>
+        <div id="genre-box" class="genre-box">
+          <label class="sr-only" for="genre-select">Género</label>
+          <select id="genre-select"></select>
+        </div>
       </div>
+      <form id="search-form" class="search-form">
+        <label class="sr-only" for="search-q">Buscar por nombre</label>
+        <input id="search-q" type="text" autocomplete="off" spellcheck="false" placeholder="Buscar por nombre en esta web">
+        <button id="search-go" class="primary" type="submit">Buscar</button>
+      </form>
+      <p id="search-message" class="message" hidden></p>
+      <ul id="results" class="novels"></ul>
+      <div class="actions more"><button id="load-more" class="secondary" type="button" hidden>Cargar más</button></div>
     </section>
   </main>
 
@@ -236,5 +237,8 @@
   </dialog>
 
   <script src="/static/app.js"></script>
+  <script src="/static/cover.js"></script>
+  <script src="/static/queue.js"></script>
+  <script src="/static/explore.js"></script>
 </body>
 </html>

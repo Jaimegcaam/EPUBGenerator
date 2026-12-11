@@ -10,10 +10,11 @@ import threading
 import time
 import webbrowser
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import quote_plus, urlparse
 
 from flask import Flask, abort, jsonify, request, send_file, send_from_directory
 
+import downloads
 import jobstore
 import mailer
 import paths
@@ -35,6 +36,7 @@ _session = None
 _session_lock = threading.Lock()
 tasks: dict[str, workflows.Task] = {}
 jobs: dict[str, dict] = {}
+download_queue = None  # created below, once remember_site exists
 native = None  # set by the desktop window (main.py): native file dialogs. ``None`` when running in a browser tab
 
 
@@ -131,10 +133,7 @@ def start_task(kind: str, work, visible: bool = False):
         return busy
     task = workflows.Task(kind)
     tasks[task.id] = task
-    def needs_window():
-        task.message = "La web pide una verificación. Se abrirá una ventana: resuélvela y seguiré solo."
-
-    task.future = session().submit(lambda context: work(context, task), visible=visible, on_visible=needs_window)
+    task.future = session().submit(lambda context: work(context, task), visible=visible)
     task.future.add_done_callback(task.finish)
     return jsonify({"task_id": task.id})
 
@@ -245,6 +244,50 @@ def update_install():
     return jsonify({"outcome": outcome})
 
 
+def load_catalog() -> list[dict]:
+    try:
+        data = json.loads((paths.RESOURCE_DIR / "catalog.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    return [site for site in data if isinstance(site, dict) and site.get("id") and site.get("url")]
+
+
+@app.route("/api/catalog")
+def catalog():
+    """The websites the person can browse from inside the app."""
+    return jsonify({"sites": load_catalog()})
+
+
+def explore_address(site: dict, data: dict) -> str:
+    """The page of a website to read for a request from the Explore screen: a search, a genre or a section."""
+    try:
+        page = min(max(int(data.get("page") or 1), 1), 200)
+    except (TypeError, ValueError):
+        page = 1
+    query = str(data.get("query", "")).strip()[:100]
+    if query and site.get("search"):
+        return site["search"].replace("{q}", quote_plus(query))
+    for key, field in (("genre", "genres"), ("section", "sections")):
+        entries = site.get(field) or []
+        index = data.get(key)
+        if isinstance(index, int) and 0 <= index < len(entries):
+            return entries[index]["url"].replace("{page}", str(page))
+    sections = site.get("sections") or []
+    return sections[0]["url"].replace("{page}", str(page)) if sections else ""
+
+
+@app.route("/api/search", methods=["POST"])
+def search_novels():
+    data = request.get_json(silent=True) or {}
+    site = next((s for s in load_catalog() if s["id"] == data.get("site")), None)
+    if site is None:
+        return error("Elige una de las webs de la lista.")
+    url = explore_address(site, data)
+    if not url:
+        return error("Escribe el nombre de la novela que buscas.")
+    return start_task("search", lambda context, task: workflows.search_site(context, task, url))
+
+
 @app.route("/api/analyze", methods=["POST"])
 def analyze():
     data = request.get_json(silent=True) or {}
@@ -297,17 +340,6 @@ def pick():
     return start_task("pick", lambda context, task: workflows.pick(context, task, kind, url), visible=True)
 
 
-def run_download(job: dict):
-    """Download whatever the job still lacks (all of it for a new job) and write the EPUB."""
-
-    async def work(context, task):
-        summary = await workflows.download(context, task, job, workflows.missing_chapters(job))
-        remember_site(job)
-        return {"job_id": job["id"], "title": job["book"]["title"], **summary}
-
-    return start_task("download", work)
-
-
 @app.route("/api/download", methods=["POST"])
 def download():
     data = request.get_json(silent=True) or {}
@@ -319,10 +351,6 @@ def download():
         cover = cover_from_data_uri(data.get("cover"))
     except ValueError as exc:
         return error(str(exc))
-    busy = busy_response()
-    if busy:  # do not create files for a download that cannot start
-        return busy
-
     book = data.get("book") or {}
     source = data.get("source") or {}
     title = str(book.get("title", "")).strip() or "Novela"
@@ -352,31 +380,54 @@ def download():
     }
     jobstore.save_cover(job, cover)
     jobstore.save_meta(job)
-    jobs[job["id"]] = job
-    return run_download(job)
+    queue().add(job)
+    return jsonify({"job_id": job["id"]})
 
 
 # --- Downloads left half-way and finished books -------------------------------------
 
 
+def queue() -> "downloads.DownloadQueue":
+    global download_queue
+    if download_queue is None:
+        download_queue = downloads.DownloadQueue(session, jobs, on_finished=remember_site)
+    return download_queue
+
+
+@app.route("/api/queue")
+def get_queue():
+    q = queue()
+    return jsonify({"jobs": q.snapshot(), "active": q.active_count()})
+
+
 @app.route("/api/jobs")
 def list_jobs():
-    return jsonify({"jobs": jobstore.unfinished()})
+    """Half-done downloads that are not in the queue right now."""
+    active = {i for i, j in jobs.items() if j.get("state") in downloads.ACTIVE}
+    return jsonify({"jobs": [j for j in jobstore.unfinished() if j["id"] not in active]})
+
+
+@app.route("/api/jobs/<job_id>/cancel", methods=["POST"])
+def cancel_download(job_id):
+    return jsonify({"ok": queue().cancel(job_id)})
 
 
 @app.route("/api/jobs/<job_id>/retry", methods=["POST"])
 @app.route("/api/jobs/<job_id>/resume", methods=["POST"])
 def resume(job_id):
     job = get_job(job_id)
-    if job is None or not workflows.missing_chapters(job):
+    if job is None or (job.get("finished") and not workflows.missing_chapters(job)) or not workflows.missing_chapters(job):
         return error("No hay capítulos pendientes.", 404)
-    return run_download(job)
+    queue().add(job)
+    return jsonify({"job_id": job_id})
 
 
 @app.route("/api/jobs/<job_id>", methods=["DELETE"])
 def discard(job_id):
-    if running_task():
-        return error("Espera a que termine la tarea en marcha.", 409)
+    job = jobs.get(job_id)
+    if job is not None and job.get("state") in downloads.ACTIVE:
+        return error("Cancela la descarga antes de descartarla.", 409)
+    queue().remove(job_id)
     jobs.pop(job_id, None)
     jobstore.delete(job_id)
     return jsonify({"ok": True})

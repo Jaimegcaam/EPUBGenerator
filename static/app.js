@@ -23,11 +23,26 @@ const state = {
 // --- Screens, messages and status --------------------------------------------------
 
 function showScreen(name) {
-  for (const screen of ["start", "review", "download"]) $(`screen-${screen}`).hidden = screen !== name;
+  for (const screen of ["start", "review", "download", "explore"]) $(`screen-${screen}`).hidden = screen !== name;
   const step = { start: "1", review: "2", download: "3" }[name];
   document.querySelectorAll(".steps li").forEach((li) => li.classList.toggle("current", li.dataset.step === step));
+  document.querySelectorAll("[data-goto]").forEach((el) => el.classList.toggle("here", el.dataset.goto === name));
   if (name === "start") loadUnfinished();
+  window.scrollTo(0, 0);
+  window.dispatchEvent(new CustomEvent("screenchange", { detail: name }));
 }
+document.querySelectorAll("[data-goto]").forEach((el) => el.addEventListener("click", () => showScreen(el.dataset.goto)));
+document.querySelectorAll(".steps li").forEach((li) => {
+  li.tabIndex = 0;
+  li.setAttribute("role", "link");
+  const go = () => {
+    const name = { 1: "start", 2: "review", 3: "download" }[li.dataset.step];
+    if (name === "review" && !state.chapters.length) return toast("Primero elige una novela para revisarla.");
+    showScreen(name);
+  };
+  li.addEventListener("click", go);
+  li.addEventListener("keydown", (event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); go(); } });
+});
 
 let toastTimer;
 function toast(message) {
@@ -40,8 +55,8 @@ function toast(message) {
 $("toast").addEventListener("click", () => ($("toast").hidden = true));
 
 function setBusy(busy) {
-  document.querySelectorAll("main button:not(.link), #start-form input").forEach((el) => {
-    if (el.id !== "download-cancel") el.disabled = busy;
+  document.querySelectorAll("main button:not(.link):not(.q-btn):not(.chip):not(.novel):not(#load-more), #start-form input").forEach((el) => {
+    el.disabled = busy;
   });
   $("open-settings").disabled = busy;
   if (!busy) updateReviewButtons();
@@ -96,8 +111,7 @@ async function runTask(path, body, options) {
   } catch (error) {
     setBusy(false);
     if (error.taskId) {
-      await followTask(error.taskId).catch(() => null);
-      throw new Error("Había otra tarea en marcha. Ya terminó: vuelve a pulsar el botón.");
+      throw new Error("Ya se está leyendo otra novela. Espera a que termine o pulsa «Cancelar» en la franja de arriba.");
     }
     throw error;
   }
@@ -108,24 +122,11 @@ function cancelTask() {
   if (state.taskId) api(`/api/tasks/${state.taskId}/cancel`, {});
 }
 $("status-cancel").addEventListener("click", cancelTask);
-$("download-cancel").addEventListener("click", cancelTask);
 
 /** After a page reload, pick up a task that is still running on the server. */
 async function resumeRunningTask() {
   const { task } = await api("/api/tasks/current").catch(() => ({ task: null }));
-  if (!task) return;
-  if (task.kind === "download") {
-    prepareDownloadScreen();
-    try {
-      const result = await followTask(task.id, { onUpdate: showProgress, showStatus: false });
-      if (result) showDone(result);
-      else downloadStopped("Descarga cancelada. Lo que ya estaba descargado se ha guardado.");
-    } catch (error) {
-      downloadFailed(error);
-    }
-    return;
-  }
-  await followTask(task.id).catch(() => null);
+  if (task) await followTask(task.id).catch(() => null);
 }
 
 // --- Step 1 · Address ------------------------------------------------------------
@@ -158,6 +159,9 @@ function applyAnalysis(result, fresh) {
   }
   applyCheck(result.summary);
   renderContentState();
+  if (result.content_selector && result.content_consistent === false) {
+    toast("El texto no se lee igual en todos los capítulos de prueba. Pulsa «Probar 3 capítulos» antes de crear el EPUB.");
+  }
   renderChapters();
   clearPreview();
   $("test-results").hidden = true;
@@ -191,7 +195,7 @@ async function loadUnfinished() {
     resume.className = "primary";
     resume.type = "button";
     resume.textContent = "Continuar";
-    resume.addEventListener("click", () => runDownload(`/api/jobs/${job.id}/resume`, {}));
+    resume.addEventListener("click", () => enqueue(`/api/jobs/${job.id}/resume`, {}));
     const discard = document.createElement("button");
     discard.className = "secondary";
     discard.type = "button";
@@ -464,135 +468,27 @@ function downloadPayload() {
   };
 }
 
-function showProgress(task) {
-  const percent = task.total ? (task.done / task.total) * 100 : 0;
-  $("progress-fill").style.width = `${percent}%`;
-  $("progress-text").textContent = task.total
-    ? `${number(task.done)} de ${number(task.total)}` + (task.failed ? ` · ${number(task.failed)} sin leer` : "")
-    : "Preparando…";
-  $("progress-current").textContent = task.message;
-}
-
-function prepareDownloadScreen() {
-  showScreen("download");
-  $("download-working").hidden = false;
-  $("download-done").hidden = true;
-  $("download-error").hidden = true;
-  $("download-back").hidden = true;
-  showProgress({ done: 0, total: 0, message: "" });
-}
-
-function downloadFailed(error) {
-  $("download-working").hidden = true;
-  $("download-done").hidden = true;
-  $("download-error").textContent = `${error.message} Lo que ya estaba descargado se ha guardado: puedes continuar desde el inicio.`;
-  $("download-error").hidden = false;
-  $("download-back").hidden = false;
-}
-
-function downloadStopped(message) {
-  showScreen("start");
-  toast(message);
-}
-
-async function runDownload(path, body) {
-  prepareDownloadScreen();
+/** Add a book to the download queue and show the Descargas screen. */
+async function enqueue(path, body) {
   try {
-    const result = await runTask(path, body, { onUpdate: showProgress, showStatus: false });
-    if (!result) return downloadStopped("Descarga cancelada. Lo que ya estaba descargado se ha guardado: puedes continuar cuando quieras.");
-    showDone(result);
-  } catch (error) {
-    downloadFailed(error);
-  }
-}
-
-function showDone(result) {
-  state.jobId = result.job_id;
-  $("download-working").hidden = true;
-  $("download-done").hidden = false;
-  $("done-title").textContent = result.stopped ? "Descarga a medias" : "Tu EPUB está listo";
-  $("done-text").textContent =
-    `${number(result.saved)} de ${number(result.total)} capítulos guardados en el EPUB.` +
-    (result.stopped ? ` ${result.stopped}` : "");
-  $("done-path").textContent = result.output ? `Guardado en ${result.output}` : "";
-
-  $("download-link").hidden = state.desktop;
-  $("download-link").href = `/api/jobs/${result.job_id}/epub`;
-  $("show-folder").hidden = !state.desktop;
-  $("save-as").hidden = !state.desktop;
-  renderMailPanel();
-
-  const shown = result.failures.slice(0, 40);
-  $("failures").hidden = result.missing === 0;
-  if (result.missing) {
-    $("failures-title").textContent =
-      result.missing === 1 ? "Falta 1 capítulo" : `Faltan ${number(result.missing)} capítulos`;
-    const list = $("failures-list");
-    list.textContent = "";
-    shown.forEach((failure) => {
-      const item = document.createElement("li");
-      item.className = "fail";
-      const name = document.createElement("span");
-      name.textContent = `${failure.index + 1}. ${failure.title}`;
-      const reason = document.createElement("span");
-      reason.textContent = failure.reason;
-      item.append(name, reason);
-      list.append(item);
-    });
-    list.hidden = shown.length === 0;
-  }
-}
-
-$("create").addEventListener("click", () => runDownload("/api/download", downloadPayload()));
-$("retry").addEventListener("click", () => runDownload(`/api/jobs/${state.jobId}/resume`, {}));
-$("download-back").addEventListener("click", () => showScreen("start"));
-$("restart").addEventListener("click", () => {
-  $("url").value = "";
-  showScreen("start");
-});
-
-$("show-folder").addEventListener("click", () => api(`/api/jobs/${state.jobId}/reveal`, {}).catch((e) => toast(e.message)));
-$("save-as").addEventListener("click", async () => {
-  try {
-    const result = await api(`/api/jobs/${state.jobId}/save-as`, {});
-    if (result.saved) toast(`Copia guardada en ${result.saved}`);
+    await api(path, body);
   } catch (error) {
     toast(error.message);
+    return;
   }
-});
+  showScreen("download");
+  if (window.refreshQueue) window.refreshQueue();
+}
+
+$("create").addEventListener("click", () => enqueue("/api/download", downloadPayload()));
 
 // --- E-mail ---------------------------------------------------------------------------------------
-
-function renderMailPanel() {
-  const ready = state.mail.has_password && state.mail.email;
-  $("mail-ready").hidden = !ready;
-  $("mail-setup").hidden = Boolean(ready);
-  $("mail-result").hidden = true;
-  if (ready) $("mail-to").value = state.mail.to || state.mail.email;
-}
 
 function showMailResult(element, message, ok) {
   element.textContent = message;
   element.className = "message " + (ok ? "good" : "bad");
   element.hidden = false;
 }
-
-$("mail-send").addEventListener("click", async () => {
-  const button = $("mail-send");
-  button.disabled = true;
-  button.textContent = "Enviando…";
-  $("mail-result").hidden = true;
-  try {
-    const result = await api(`/api/jobs/${state.jobId}/email`, { to: $("mail-to").value.trim() });
-    showMailResult($("mail-result"), `Enviado a ${result.sent_to}. Puede tardar un minuto en llegar.`, true);
-  } catch (error) {
-    showMailResult($("mail-result"), error.message, false);
-  } finally {
-    button.disabled = false;
-    button.textContent = "Enviar";
-  }
-});
-$("mail-configure").addEventListener("click", openSettings);
 
 // Settings dialog ---------------------------------------------------------------------------------
 
@@ -660,7 +556,7 @@ async function saveSettings() {
   state.mail = data.mail;
   $("set-password").value = "";
   $("set-password").placeholder = "Ya guardada (déjalo vacío para conservarla)";
-  if (!$("download-done").hidden) renderMailPanel();
+  if (window.refreshQueue) window.refreshQueue();
 }
 
 $("open-settings").addEventListener("click", openSettings);

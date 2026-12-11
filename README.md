@@ -22,12 +22,13 @@ Las **actualizaciones** te las avisa la propia app al abrirla: pulsa *Actualizar
 
 ## Cómo se usa
 
+0. **O explora el catálogo.** En *Explorar* eliges una web (TuNovelaLigera en español; Royal Road, NovelFull, FreeWebNovel y Scribble Hub en inglés) y te mueves por sus secciones (populares, recientes…), géneros y búsqueda, con «Cargar más». Las webs están en [catalog.json](catalog.json).
 1. **Pega la dirección** de la página donde aparece la lista de capítulos y pulsa *Buscar capítulos*. Todo el trabajo se hace en segundo plano; solo verás la app.
 2. **Revisa** antes de empezar (y cancela si no te convence):
    - La lista de capítulos, con avisos de títulos repetidos o saltos de numeración. *Invertir orden* si está al revés; desmarca los que no quieras.
    - Pulsa un capítulo para ver su texto tal como quedará. *Probar 3 capítulos* revisa el primero, uno del medio y el último.
    - **Portada, título, autor y web de origen** detectados de la página; puedes cambiarlos (la portada, desde una imagen de tu ordenador). La portada y la web de origen quedan dentro del EPUB.
-3. **Crear EPUB.** El libro se guarda en `Documentos/EPUBGenerator`. Desde ahí puedes *Abrir carpeta*, *Guardar una copia…* o **enviarlo por correo**.
+3. **Crear EPUB.** El libro entra en la cola de **Descargas**: puedes añadir más novelas sin esperar. Se descargan varias a la vez (una por web, para respetar el límite de cada sitio) y, si una web te frena, la app espera y reintenta sola. Al terminar, el libro está en `Documentos/EPUBGenerator`; desde Descargas puedes *Abrir carpeta*, *Guardar una copia…* o **enviarlo por correo**.
 
 ### Si algo falla, no se empieza de cero
 Cada capítulo descargado se guarda al momento. Si un capítulo falla, la web te frena, cancelas o cierras la app, en la pantalla de inicio aparece **Descargas sin terminar** con el botón *Continuar*: solo se descarga lo que falta.
@@ -36,7 +37,7 @@ Cada capítulo descargado se guarda al momento. Si un capítulo falla, la web te
 Pulsa *Ajustes de correo* e indica tu dirección y una **contraseña de aplicación** (una clave especial que creas en tu cuenta de Gmail, Outlook, iCloud o Yahoo; la app te enlaza la página). Tus datos se guardan en el llavero de tu ordenador y el correo sale directamente de tu cuenta. Puedes enviarlo también a tu Kindle. Límite: unos 18 MB por libro.
 
 ### Si la web pide una verificación
-La app trabaja sin ventanas. Si una web muestra una comprobación anti-robots, se abre una ventana de navegador para que la resuelvas y se cierra sola al terminar. Lo mismo ocurre con *Corregir lista* / *Corregir texto* (haces clic sobre el elemento correcto de la página).
+La app lee las webs con un navegador que mantiene escondido (fuera de pantalla), y la mayoría de comprobaciones anti-robots las pasa sola. Si una no pasa en unos segundos, la ventana aparece delante para que la resuelvas, y se esconde sola al terminar. Lo mismo ocurre con *Corregir lista* / *Corregir texto* (haces clic sobre el elemento correcto de la página).
 
 ## Para quien publica versiones
 

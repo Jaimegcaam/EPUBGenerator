@@ -1,0 +1,664 @@
+[
+ {
+  "id": "tunovelaligera",
+  "name": "TuNovelaLigera",
+  "lang": "es",
+  "url": "https://tunovelaligera.com",
+  "search": "https://tunovelaligera.com/?s={q}&post_type=wp-manga",
+  "sections": [
+   {
+    "label": "Populares",
+    "url": "https://tunovelaligera.com/novelas/page/{page}/?m_orderby=views"
+   },
+   {
+    "label": "Tendencia",
+    "url": "https://tunovelaligera.com/novelas/page/{page}/?m_orderby=trending"
+   },
+   {
+    "label": "Mejor valoradas",
+    "url": "https://tunovelaligera.com/novelas/page/{page}/?m_orderby=rating"
+   },
+   {
+    "label": "Nuevas",
+    "url": "https://tunovelaligera.com/novelas/page/{page}/?m_orderby=new-manga"
+   }
+  ],
+  "genres": [
+   {
+    "label": "Acción",
+    "url": "https://tunovelaligera.com/genero/accion/page/{page}/"
+   },
+   {
+    "label": "Artes marciales",
+    "url": "https://tunovelaligera.com/genero/artes-marciales/page/{page}/"
+   },
+   {
+    "label": "Aventura",
+    "url": "https://tunovelaligera.com/genero/aventura/page/{page}/"
+   },
+   {
+    "label": "Ciencia ficción",
+    "url": "https://tunovelaligera.com/genero/ciencia-ficcion/page/{page}/"
+   },
+   {
+    "label": "Comedia",
+    "url": "https://tunovelaligera.com/genero/comedia/page/{page}/"
+   },
+   {
+    "label": "Drama",
+    "url": "https://tunovelaligera.com/genero/drama/page/{page}/"
+   },
+   {
+    "label": "Fantasía",
+    "url": "https://tunovelaligera.com/genero/fantasia/page/{page}/"
+   },
+   {
+    "label": "Harem",
+    "url": "https://tunovelaligera.com/genero/harem/page/{page}/"
+   },
+   {
+    "label": "Histórico",
+    "url": "https://tunovelaligera.com/genero/historico/page/{page}/"
+   },
+   {
+    "label": "Horror",
+    "url": "https://tunovelaligera.com/genero/horror/page/{page}/"
+   },
+   {
+    "label": "Josei",
+    "url": "https://tunovelaligera.com/genero/josei/page/{page}/"
+   },
+   {
+    "label": "Maduro",
+    "url": "https://tunovelaligera.com/genero/maduro/page/{page}/"
+   },
+   {
+    "label": "Misterio",
+    "url": "https://tunovelaligera.com/genero/misterio/page/{page}/"
+   },
+   {
+    "label": "Novela china",
+    "url": "https://tunovelaligera.com/genero/novela-china/page/{page}/"
+   },
+   {
+    "label": "Novela japonesa",
+    "url": "https://tunovelaligera.com/genero/novela-japonesa/page/{page}/"
+   },
+   {
+    "label": "Novela coreana",
+    "url": "https://tunovelaligera.com/genero/novela-koreana/page/{page}/"
+   },
+   {
+    "label": "Novela original",
+    "url": "https://tunovelaligera.com/genero/novela-original/page/{page}/"
+   },
+   {
+    "label": "Novela web",
+    "url": "https://tunovelaligera.com/genero/web-novel/page/{page}/"
+   },
+   {
+    "label": "Psicológico",
+    "url": "https://tunovelaligera.com/genero/psicologico/page/{page}/"
+   },
+   {
+    "label": "Romance",
+    "url": "https://tunovelaligera.com/genero/romance/page/{page}/"
+   },
+   {
+    "label": "Seinen",
+    "url": "https://tunovelaligera.com/genero/seinen/page/{page}/"
+   },
+   {
+    "label": "Shounen",
+    "url": "https://tunovelaligera.com/genero/shounen/page/{page}/"
+   },
+   {
+    "label": "Sobrenatural",
+    "url": "https://tunovelaligera.com/genero/sobrenatural/page/{page}/"
+   },
+   {
+    "label": "Tragedia",
+    "url": "https://tunovelaligera.com/genero/tragedia/page/{page}/"
+   },
+   {
+    "label": "Vida escolar",
+    "url": "https://tunovelaligera.com/genero/vida-escolar/page/{page}/"
+   },
+   {
+    "label": "Wuxia",
+    "url": "https://tunovelaligera.com/genero/wuxia/page/{page}/"
+   },
+   {
+    "label": "Xianxia",
+    "url": "https://tunovelaligera.com/genero/xianxia/page/{page}/"
+   },
+   {
+    "label": "Xuanhuan",
+    "url": "https://tunovelaligera.com/genero/xuanhuan/page/{page}/"
+   },
+   {
+    "label": "Recuento de vida",
+    "url": "https://tunovelaligera.com/genero/recuento-de-vida/page/{page}/"
+   },
+   {
+    "label": "Ecchi",
+    "url": "https://tunovelaligera.com/genero/ecchi/page/{page}/"
+   },
+   {
+    "label": "Mecha",
+    "url": "https://tunovelaligera.com/genero/mecha/page/{page}/"
+   },
+   {
+    "label": "Adulto",
+    "url": "https://tunovelaligera.com/genero/adulto/page/{page}/"
+   }
+  ]
+ },
+ {
+  "id": "royalroad",
+  "name": "Royal Road",
+  "lang": "en",
+  "url": "https://www.royalroad.com",
+  "search": "https://www.royalroad.com/fictions/search?title={q}",
+  "sections": [
+   {
+    "label": "Popular this week",
+    "url": "https://www.royalroad.com/fictions/weekly-popular?page={page}"
+   },
+   {
+    "label": "Best rated",
+    "url": "https://www.royalroad.com/fictions/best-rated?page={page}"
+   },
+   {
+    "label": "Trending",
+    "url": "https://www.royalroad.com/fictions/active-popular?page={page}"
+   },
+   {
+    "label": "Latest updates",
+    "url": "https://www.royalroad.com/fictions/latest-updates?page={page}"
+   },
+   {
+    "label": "Rising stars",
+    "url": "https://www.royalroad.com/fictions/rising-stars?page={page}"
+   },
+   {
+    "label": "Completed",
+    "url": "https://www.royalroad.com/fictions/complete?page={page}"
+   }
+  ],
+  "genres": [
+   {
+    "label": "Action",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=action&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Adventure",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=adventure&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Comedy",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=comedy&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Drama",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=drama&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Fantasy",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=fantasy&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Horror",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=horror&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Mystery",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=mystery&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Romance",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=romance&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Sci-fi",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=sci_fi&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Tragedy",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=tragedy&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "LitRPG",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=litrpg&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Progression",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=progression&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Reincarnation",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=reincarnation&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Magic",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=magic&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "Harem",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=harem&orderBy=popularity&page={page}"
+   },
+   {
+    "label": "GameLit",
+    "url": "https://www.royalroad.com/fictions/search?tagsAdd=gamelit&orderBy=popularity&page={page}"
+   }
+  ],
+  "note": "Puede abrir una ventana un momento para pasar una verificación."
+ },
+ {
+  "id": "novelfull",
+  "name": "NovelFull",
+  "lang": "en",
+  "url": "https://novelfull.com",
+  "search": "https://novelfull.com/search?keyword={q}",
+  "sections": [
+   {
+    "label": "Most popular",
+    "url": "https://novelfull.com/most-popular?page={page}"
+   },
+   {
+    "label": "Latest releases",
+    "url": "https://novelfull.com/latest-release-novel?page={page}"
+   },
+   {
+    "label": "Completed",
+    "url": "https://novelfull.com/completed-novel?page={page}"
+   },
+   {
+    "label": "Hot",
+    "url": "https://novelfull.com/hot-novel?page={page}"
+   }
+  ],
+  "genres": [
+   {
+    "label": "Action",
+    "url": "https://novelfull.com/genre/Action?page={page}"
+   },
+   {
+    "label": "Adventure",
+    "url": "https://novelfull.com/genre/Adventure?page={page}"
+   },
+   {
+    "label": "Comedy",
+    "url": "https://novelfull.com/genre/Comedy?page={page}"
+   },
+   {
+    "label": "Drama",
+    "url": "https://novelfull.com/genre/Drama?page={page}"
+   },
+   {
+    "label": "Fantasy",
+    "url": "https://novelfull.com/genre/Fantasy?page={page}"
+   },
+   {
+    "label": "Harem",
+    "url": "https://novelfull.com/genre/Harem?page={page}"
+   },
+   {
+    "label": "Historical",
+    "url": "https://novelfull.com/genre/Historical?page={page}"
+   },
+   {
+    "label": "Horror",
+    "url": "https://novelfull.com/genre/Horror?page={page}"
+   },
+   {
+    "label": "Josei",
+    "url": "https://novelfull.com/genre/Josei?page={page}"
+   },
+   {
+    "label": "Martial Arts",
+    "url": "https://novelfull.com/genre/Martial+Arts?page={page}"
+   },
+   {
+    "label": "Mature",
+    "url": "https://novelfull.com/genre/Mature?page={page}"
+   },
+   {
+    "label": "Mecha",
+    "url": "https://novelfull.com/genre/Mecha?page={page}"
+   },
+   {
+    "label": "Mystery",
+    "url": "https://novelfull.com/genre/Mystery?page={page}"
+   },
+   {
+    "label": "Psychological",
+    "url": "https://novelfull.com/genre/Psychological?page={page}"
+   },
+   {
+    "label": "Romance",
+    "url": "https://novelfull.com/genre/Romance?page={page}"
+   },
+   {
+    "label": "School Life",
+    "url": "https://novelfull.com/genre/School+Life?page={page}"
+   },
+   {
+    "label": "Sci-fi",
+    "url": "https://novelfull.com/genre/Sci-fi?page={page}"
+   },
+   {
+    "label": "Seinen",
+    "url": "https://novelfull.com/genre/Seinen?page={page}"
+   },
+   {
+    "label": "Shoujo",
+    "url": "https://novelfull.com/genre/Shoujo?page={page}"
+   },
+   {
+    "label": "Shounen",
+    "url": "https://novelfull.com/genre/Shounen?page={page}"
+   },
+   {
+    "label": "Slice of Life",
+    "url": "https://novelfull.com/genre/Slice+of+Life?page={page}"
+   },
+   {
+    "label": "Supernatural",
+    "url": "https://novelfull.com/genre/Supernatural?page={page}"
+   },
+   {
+    "label": "Tragedy",
+    "url": "https://novelfull.com/genre/Tragedy?page={page}"
+   },
+   {
+    "label": "Wuxia",
+    "url": "https://novelfull.com/genre/Wuxia?page={page}"
+   },
+   {
+    "label": "Xianxia",
+    "url": "https://novelfull.com/genre/Xianxia?page={page}"
+   },
+   {
+    "label": "Xuanhuan",
+    "url": "https://novelfull.com/genre/Xuanhuan?page={page}"
+   },
+   {
+    "label": "Yaoi",
+    "url": "https://novelfull.com/genre/Yaoi?page={page}"
+   },
+   {
+    "label": "Adult",
+    "url": "https://novelfull.com/genre/Adult?page={page}"
+   },
+   {
+    "label": "Ecchi",
+    "url": "https://novelfull.com/genre/Ecchi?page={page}"
+   },
+   {
+    "label": "Gender Bender",
+    "url": "https://novelfull.com/genre/Gender+Bender?page={page}"
+   }
+  ],
+  "note": "Puede abrir una ventana un momento para pasar una verificación."
+ },
+ {
+  "id": "freewebnovel",
+  "name": "FreeWebNovel",
+  "lang": "en",
+  "url": "https://freewebnovel.com",
+  "sections": [
+   {
+    "label": "Most popular",
+    "url": "https://freewebnovel.com/sort/most-popular/{page}"
+   },
+   {
+    "label": "Latest novels",
+    "url": "https://freewebnovel.com/sort/latest-novel/{page}"
+   },
+   {
+    "label": "Latest releases",
+    "url": "https://freewebnovel.com/sort/latest-release/{page}"
+   },
+   {
+    "label": "Completed",
+    "url": "https://freewebnovel.com/sort/completed-novel/{page}"
+   }
+  ],
+  "genres": [
+   {
+    "label": "Action",
+    "url": "https://freewebnovel.com/genre/Action/{page}"
+   },
+   {
+    "label": "Adventure",
+    "url": "https://freewebnovel.com/genre/Adventure/{page}"
+   },
+   {
+    "label": "Comedy",
+    "url": "https://freewebnovel.com/genre/Comedy/{page}"
+   },
+   {
+    "label": "Drama",
+    "url": "https://freewebnovel.com/genre/Drama/{page}"
+   },
+   {
+    "label": "Eastern",
+    "url": "https://freewebnovel.com/genre/Eastern/{page}"
+   },
+   {
+    "label": "Ecchi",
+    "url": "https://freewebnovel.com/genre/Ecchi/{page}"
+   },
+   {
+    "label": "Fantasy",
+    "url": "https://freewebnovel.com/genre/Fantasy/{page}"
+   },
+   {
+    "label": "Game",
+    "url": "https://freewebnovel.com/genre/Game/{page}"
+   },
+   {
+    "label": "Harem",
+    "url": "https://freewebnovel.com/genre/Harem/{page}"
+   },
+   {
+    "label": "Historical",
+    "url": "https://freewebnovel.com/genre/Historical/{page}"
+   },
+   {
+    "label": "Horror",
+    "url": "https://freewebnovel.com/genre/Horror/{page}"
+   },
+   {
+    "label": "Josei",
+    "url": "https://freewebnovel.com/genre/Josei/{page}"
+   },
+   {
+    "label": "Martial Arts",
+    "url": "https://freewebnovel.com/genre/Martial+Arts/{page}"
+   },
+   {
+    "label": "Mature",
+    "url": "https://freewebnovel.com/genre/Mature/{page}"
+   },
+   {
+    "label": "Mecha",
+    "url": "https://freewebnovel.com/genre/Mecha/{page}"
+   },
+   {
+    "label": "Mystery",
+    "url": "https://freewebnovel.com/genre/Mystery/{page}"
+   },
+   {
+    "label": "Psychological",
+    "url": "https://freewebnovel.com/genre/Psychological/{page}"
+   },
+   {
+    "label": "Reincarnation",
+    "url": "https://freewebnovel.com/genre/Reincarnation/{page}"
+   },
+   {
+    "label": "Romance",
+    "url": "https://freewebnovel.com/genre/Romance/{page}"
+   },
+   {
+    "label": "School Life",
+    "url": "https://freewebnovel.com/genre/School+Life/{page}"
+   },
+   {
+    "label": "Sci-fi",
+    "url": "https://freewebnovel.com/genre/Sci-fi/{page}"
+   },
+   {
+    "label": "Seinen",
+    "url": "https://freewebnovel.com/genre/Seinen/{page}"
+   },
+   {
+    "label": "Shoujo",
+    "url": "https://freewebnovel.com/genre/Shoujo/{page}"
+   },
+   {
+    "label": "Shounen",
+    "url": "https://freewebnovel.com/genre/Shounen/{page}"
+   },
+   {
+    "label": "Slice of Life",
+    "url": "https://freewebnovel.com/genre/Slice+of+Life/{page}"
+   },
+   {
+    "label": "Supernatural",
+    "url": "https://freewebnovel.com/genre/Supernatural/{page}"
+   },
+   {
+    "label": "System",
+    "url": "https://freewebnovel.com/genre/System/{page}"
+   },
+   {
+    "label": "Tragedy",
+    "url": "https://freewebnovel.com/genre/Tragedy/{page}"
+   },
+   {
+    "label": "Wuxia",
+    "url": "https://freewebnovel.com/genre/Wuxia/{page}"
+   },
+   {
+    "label": "Xianxia",
+    "url": "https://freewebnovel.com/genre/Xianxia/{page}"
+   },
+   {
+    "label": "Xuanhuan",
+    "url": "https://freewebnovel.com/genre/Xuanhuan/{page}"
+   },
+   {
+    "label": "Yaoi",
+    "url": "https://freewebnovel.com/genre/Yaoi/{page}"
+   }
+  ],
+  "note": "En esta web no hay buscador: se explora por secciones y géneros. Puede abrir una ventana un momento para pasar una verificación."
+ },
+ {
+  "id": "scribblehub",
+  "name": "Scribble Hub",
+  "lang": "en",
+  "url": "https://www.scribblehub.com",
+  "search": "https://www.scribblehub.com/series-finder/?sf=1&sh={q}&sort=ratings&order=desc",
+  "sections": [
+   {
+    "label": "Top rated",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Most favorited",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&sort=favorites&order=desc&pg={page}"
+   },
+   {
+    "label": "Most read",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&sort=pageviews&order=desc&pg={page}"
+   },
+   {
+    "label": "Newest",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&sort=dateadded&order=desc&pg={page}"
+   },
+   {
+    "label": "Recently updated",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&sort=lastchdate&order=desc&pg={page}"
+   }
+  ],
+  "genres": [
+   {
+    "label": "Action",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=9&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Adventure",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=8&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Comedy",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=7&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Drama",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=903&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Fantasy",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=19&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Harem",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=1015&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Historical",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=21&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Isekai",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=37&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "LitRPG",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=1180&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Martial Arts",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=907&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Mature",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=20&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Mystery",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=909&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Psychological",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=910&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Romance",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=6&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Sci-fi",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=912&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Slice of Life",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=914&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Supernatural",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=5&sort=ratings&order=desc&pg={page}"
+   },
+   {
+    "label": "Fanfiction",
+    "url": "https://www.scribblehub.com/series-finder/?sf=1&gi=38&sort=ratings&order=desc&pg={page}"
+   }
+  ],
+  "note": "Puede abrir una ventana un momento para pasar una verificación."
+ }
+]

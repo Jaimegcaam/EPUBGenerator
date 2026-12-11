@@ -9,6 +9,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+from bs4 import BeautifulSoup
 from ebooklib import epub
 from PIL import Image
 
@@ -311,12 +312,14 @@ class ServerFlowTests(TempDataMixin, unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(jobstore.unfinished(), [])
 
-    def test_starting_a_download_saves_it_to_disk_first(self):
+    def test_starting_a_download_saves_it_to_disk_first_and_queues_it(self):
         uri = "data:image/png;base64," + base64.b64encode(picture()).decode()
-        with patch.object(server, "start_task", return_value=("started", 200)) as start:
-            self.post("/api/download", self.payload(cover=uri))
-        start.assert_called_once()
-        (job_id,) = server.jobs
+        fake = MagicMock()
+        with patch.object(server, "queue", return_value=fake):
+            response = self.post("/api/download", self.payload(cover=uri))
+        job_id = response.get_json()["job_id"]
+        fake.add.assert_called_once()
+        self.assertEqual(fake.add.call_args.args[0]["id"], job_id)
         saved = jobstore.load(job_id)
         self.assertEqual(saved["book"]["title"], "Mi Novela")
         self.assertEqual(saved["source"], {"site_name": "X Site", "url": "https://x.test/novel"})
@@ -330,20 +333,19 @@ class ServerFlowTests(TempDataMixin, unittest.TestCase):
         self.assertTrue(server.unique_output("Mi Novela").endswith("Mi Novela (2).epub"))
 
     def test_a_job_saved_before_a_restart_can_be_resumed_and_discarded(self):
-        with patch.object(server, "start_task", return_value=("started", 200)):
-            self.post("/api/download", self.payload())
-        (job_id,) = server.jobs
-        jobstore.save_chapter(server.jobs[job_id], 0, {"html": "<p>a</p>", "chapters": 0, "chars": 900})
-        server.jobs.clear()  # the app was closed and opened again
+        fake = MagicMock()
+        with patch.object(server, "queue", return_value=fake):
+            job_id = self.post("/api/download", self.payload()).get_json()["job_id"]
+            jobstore.save_chapter({"id": job_id}, 0, {"html": "<p>a</p>", "chars": 900})
+            server.jobs.clear()  # the app was closed and opened again
 
-        listed = self.client.get("/api/jobs", headers=self.local).get_json()["jobs"]
-        self.assertEqual((listed[0]["saved"], listed[0]["total"]), (1, 3))
-        with patch.object(server, "start_task", return_value=("resumed", 200)) as start:
+            listed = self.client.get("/api/jobs", headers=self.local).get_json()["jobs"]
+            self.assertEqual((listed[0]["saved"], listed[0]["total"]), (1, 3))
             self.assertEqual(self.post(f"/api/jobs/{job_id}/resume", {}).status_code, 200)
-        start.assert_called_once()
-        self.assertEqual(server.workflows.missing_chapters(server.jobs[job_id]), [1, 2])
+            resumed = fake.add.call_args.args[0]
+            self.assertEqual(server.workflows.missing_chapters(resumed), [1, 2])
 
-        self.assertEqual(self.client.delete(f"/api/jobs/{job_id}", json={}, headers=self.local).status_code, 200)
+            self.assertEqual(self.client.delete(f"/api/jobs/{job_id}", json={}, headers=self.local).status_code, 200)
         self.assertEqual(jobstore.unfinished(), [])
         self.assertEqual(self.post(f"/api/jobs/{job_id}/resume", {}).status_code, 404)
 
@@ -368,6 +370,26 @@ class ServerFlowTests(TempDataMixin, unittest.TestCase):
         self.assertTrue(body["mail"]["has_password"])
         self.assertNotIn("secret", str(body))
         self.assertIn("gmail", [p["key"] for p in body["presets"]])
+
+
+class ChapterCleaningTests(unittest.TestCase):
+    def test_bookmark_boxes_banners_and_watermarks_are_removed_but_the_story_is_kept(self):
+        from web_to_epub import clean_chapter_html
+
+        html = (
+            '<div class="entry-content_wrap"><p class="x-2858">Primer párrafo.</p><p>Segundo párrafo.</p>'
+            '<div class="cbxwpbkmarkwrap">Guardar Capitulo Inicia Sesion</div><div id="74187-2"></div>'
+            '<a href="https://x.test">x.test</a><div id="foxynovel-banner">Descarga la app</div>'
+            '<div class="share-buttons">Compartir</div></div>'
+        )
+        text = BeautifulSoup(clean_chapter_html(html), "lxml").get_text(" ", strip=True)
+        self.assertEqual(text, "Primer párrafo. Segundo párrafo.")
+
+    def test_a_chapter_without_extras_is_untouched(self):
+        from web_to_epub import clean_chapter_html
+
+        html = "<div id='content'><p>Uno.</p><p>Dos.</p></div>"
+        self.assertEqual(BeautifulSoup(clean_chapter_html(html), "lxml").get_text(" ", strip=True), "Uno. Dos.")
 
 
 if __name__ == "__main__":

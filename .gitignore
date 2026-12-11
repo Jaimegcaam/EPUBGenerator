@@ -6,3 +6,6 @@ build/
 dist/
 *.egg-info/
 .DS_Store
+
+# design drafts: not part of the app
+design-options/

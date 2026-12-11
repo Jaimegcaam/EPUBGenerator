@@ -95,7 +95,7 @@ def install(update: dict) -> str:
     (Windows installer is running) or ``"opened"`` when the person finishes the install by hand (macOS)."""
     url = update.get("asset_url", "")
     parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname not in DOWNLOAD_HOSTS or f"/{GITHUB_REPO}/" not in parsed.path:
+    if parsed.scheme != "https" or parsed.hostname not in DOWNLOAD_HOSTS or f"/{GITHUB_REPO}/".lower() not in parsed.path.lower():
         raise UpdateError("No hay un instalador disponible para tu sistema. Descárgalo desde la página de versiones.")
     folder = Path(tempfile.mkdtemp(prefix="epubgenerator-update-"))
     target = folder / Path(parsed.path).name

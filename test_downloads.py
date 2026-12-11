@@ -83,6 +83,18 @@ class QueueTests(unittest.TestCase):
                 self.gates.setdefault(job["id"], threading.Event()).set()
             time.sleep(0.08)
 
+    def test_download_interrupted_by_closing_the_app_carries_on_by_itself(self):
+        import jobstore
+
+        for job_id, wanted in (("aaa111", True), ("bbb222", False)):
+            job = make_job(job_id, f"{job_id}.example")
+            job["wanted"] = wanted
+            jobstore.save_meta(job)
+        self.queue.restore()
+        self.assertTrue(wait_until(lambda: "aaa111" in self.started))
+        self.assertEqual(self.state("bbb222"), "paused")
+        self.assertNotIn("bbb222", self.started)
+
     def release(self, job_id):
         self.gates.setdefault(job_id, threading.Event()).set()
 

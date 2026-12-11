@@ -43,7 +43,7 @@ def _read_json(path: Path):
         return None
 
 
-META_FIELDS = ("id", "created", "chapters", "content_selector", "book", "site", "source", "output", "finished", "has_cover")
+META_FIELDS = ("id", "created", "chapters", "content_selector", "book", "site", "source", "output", "finished", "has_cover", "wanted")
 
 
 def save_meta(job: dict) -> None:

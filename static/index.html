@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EPUBGenerator</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="top">
+    <span class="brand">EPUBGenerator</span>
+    <ol class="steps" aria-label="Pasos">
+      <li data-step="1">Dirección</li>
+      <li data-step="2">Revisar</li>
+      <li data-step="3">Descargar</li>
+    </ol>
+    <button id="open-settings" class="link" type="button">Ajustes de correo</button>
+  </header>
+
+  <div id="status" class="status" role="status" hidden>
+    <span class="spinner" aria-hidden="true"></span>
+    <span id="status-text"></span>
+    <button id="status-cancel" class="link" type="button">Cancelar</button>
+  </div>
+
+  <div id="update" class="update" hidden>
+    <span id="update-text"></span>
+    <button id="update-install" class="link" type="button">Actualizar ahora</button>
+    <button id="update-later" class="link" type="button">Más tarde</button>
+  </div>
+
+  <div id="toast" class="toast" role="alert" hidden></div>
+
+  <main>
+    <!-- 1 · Dirección -->
+    <section id="screen-start" class="screen start">
+      <h1>Convierte una novela web en un libro EPUB</h1>
+      <p class="lead">Pega la dirección de la página donde aparece la lista de capítulos.</p>
+      <form id="start-form" class="start-form">
+        <label class="sr-only" for="url">Dirección de la novela</label>
+        <input id="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://…" required>
+        <button class="primary" type="submit">Buscar capítulos</button>
+      </form>
+      <p id="start-error" class="message bad" hidden></p>
+      <p class="hint">La app lee la página en segundo plano. Solo si la web pide una verificación se abrirá una ventana, que se cierra sola al terminar.</p>
+
+      <div id="unfinished" class="panel unfinished" hidden>
+        <h3>Descargas sin terminar</h3>
+        <p class="muted">Se guardó lo que ya estaba descargado: al continuar no se empieza desde el principio.</p>
+        <ul id="unfinished-list" class="jobs"></ul>
+      </div>
+    </section>
+
+    <!-- 2 · Revisar -->
+    <section id="screen-review" class="screen review" hidden>
+      <div class="review-grid">
+        <div class="chapters-col">
+          <div class="col-head">
+            <div>
+              <h2>Capítulos</h2>
+              <p id="chapters-summary" class="muted"></p>
+            </div>
+            <div class="actions">
+              <button id="reverse" class="secondary" type="button">Invertir orden</button>
+              <button id="fix-list" class="secondary" type="button">Corregir lista</button>
+            </div>
+          </div>
+          <p id="reversed-note" class="message warn" hidden>
+            La lista parece estar al revés (del más nuevo al más antiguo).
+            <button id="reverse-note" class="link" type="button">Invertir orden</button>
+          </p>
+          <div class="table-wrap">
+            <table id="chapters-table">
+              <thead>
+                <tr>
+                  <th class="check"><input id="select-all" type="checkbox" aria-label="Seleccionar todos"></th>
+                  <th class="num">N.º</th>
+                  <th>Título</th>
+                  <th class="flag">Aviso</th>
+                </tr>
+              </thead>
+              <tbody id="chapters-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <aside class="side">
+          <div class="panel book">
+            <h3>Libro</h3>
+            <div class="book-grid">
+              <div class="cover-box">
+                <div id="cover-img" class="cover-img" role="img" aria-label="Portada del libro" hidden></div>
+                <div id="cover-empty" class="cover-empty">Sin portada</div>
+                <div class="cover-actions">
+                  <button id="cover-change" class="link" type="button">Cambiar</button>
+                  <button id="cover-remove" class="link" type="button">Quitar</button>
+                </div>
+                <input id="cover-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden>
+              </div>
+              <div class="book-fields">
+                <label for="book-title">Título</label>
+                <input id="book-title" type="text">
+                <label for="book-author">Autor</label>
+                <input id="book-author" type="text" placeholder="Opcional">
+                <label for="site-name">Web de origen</label>
+                <input id="site-name" type="text" placeholder="Opcional">
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-head">
+              <h3>Texto de los capítulos</h3>
+              <span id="content-state" class="state"></span>
+            </div>
+            <div class="actions">
+              <button id="test" class="secondary" type="button">Probar 3 capítulos</button>
+              <button id="fix-content" class="secondary" type="button">Corregir texto</button>
+            </div>
+            <ul id="test-results" class="results" hidden></ul>
+          </div>
+
+          <div class="panel preview">
+            <div class="panel-head">
+              <h3>Así quedará</h3>
+              <span id="preview-meta" class="muted"></span>
+            </div>
+            <p id="preview-empty" class="muted">Pulsa un capítulo de la lista para ver su texto.</p>
+            <p id="preview-warning" class="message warn" hidden></p>
+            <iframe id="preview-frame" title="Vista previa del capítulo" sandbox="" hidden></iframe>
+          </div>
+        </aside>
+      </div>
+
+      <div class="bar">
+        <div class="bar-left">
+          <button id="review-cancel" class="secondary" type="button">Cancelar</button>
+          <span id="bar-count" class="muted"></span>
+        </div>
+        <button id="create" class="primary" type="button">Crear EPUB</button>
+      </div>
+    </section>
+
+    <!-- 3 · Descargar -->
+    <section id="screen-download" class="screen download" hidden>
+      <div id="download-working">
+        <h1>Descargando capítulos</h1>
+        <div class="progress" aria-hidden="true"><div id="progress-fill"></div></div>
+        <p id="progress-text" class="lead"></p>
+        <p id="progress-current" class="muted truncate"></p>
+        <p class="hint">Si cancelas o algo falla, lo ya descargado se guarda y podrás continuar después.</p>
+        <div class="actions"><button id="download-cancel" class="secondary" type="button">Cancelar</button></div>
+      </div>
+
+      <div id="download-done" hidden>
+        <h1 id="done-title"></h1>
+        <p id="done-text" class="lead"></p>
+        <p id="done-path" class="hint"></p>
+        <div class="actions">
+          <a id="download-link" class="button primary" href="#" hidden>Descargar EPUB</a>
+          <button id="show-folder" class="secondary" type="button" hidden>Abrir carpeta</button>
+          <button id="save-as" class="secondary" type="button" hidden>Guardar una copia…</button>
+          <button id="restart" class="secondary" type="button">Otra novela</button>
+        </div>
+
+        <div id="mail-panel" class="panel mail">
+          <h3>Enviar por correo</h3>
+          <div id="mail-ready" hidden>
+            <label for="mail-to">Enviar a</label>
+            <div class="inline">
+              <input id="mail-to" type="text" inputmode="email" autocomplete="off" spellcheck="false">
+              <button id="mail-send" class="primary" type="button">Enviar</button>
+            </div>
+            <p class="hint">También puedes usar la dirección de tu Kindle para leerlo allí.</p>
+          </div>
+          <div id="mail-setup" hidden>
+            <p class="muted">Configura tu correo una vez y podrás recibir tus libros con un clic.</p>
+            <button id="mail-configure" class="secondary" type="button">Configurar correo</button>
+          </div>
+          <p id="mail-result" class="message" hidden></p>
+        </div>
+
+        <div id="failures" class="panel failures" hidden>
+          <h3 id="failures-title"></h3>
+          <ul id="failures-list" class="results"></ul>
+          <button id="retry" class="secondary" type="button">Continuar con lo que falta</button>
+        </div>
+      </div>
+
+      <p id="download-error" class="message bad" hidden></p>
+      <div class="actions">
+        <button id="download-back" class="secondary" type="button" hidden>Volver</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot"><span id="version"></span></footer>
+
+  <!-- Ajustes de correo -->
+  <dialog id="settings-dialog">
+    <form id="settings-form" method="dialog">
+      <h2>Ajustes de correo</h2>
+      <p class="muted">EPUBGenerator envía el libro desde tu propio correo. Tus datos se quedan en este ordenador.</p>
+
+      <label for="set-email">Tu correo</label>
+      <input id="set-email" type="text" inputmode="email" autocomplete="off" spellcheck="false" placeholder="nombre@gmail.com">
+
+      <label for="set-password">Contraseña de aplicación</label>
+      <input id="set-password" type="password" autocomplete="off" spellcheck="false">
+      <p id="set-help" class="hint"></p>
+      <button id="set-help-link" class="link" type="button" hidden>Crear la contraseña de aplicación</button>
+
+      <label for="set-to">Recibir los libros en</label>
+      <input id="set-to" type="text" inputmode="email" autocomplete="off" spellcheck="false" placeholder="Por defecto, tu mismo correo">
+
+      <div id="set-custom" hidden>
+        <label for="set-host">Servidor de correo saliente (SMTP)</label>
+        <input id="set-host" type="text" placeholder="smtp.ejemplo.com">
+        <div class="inline">
+          <div><label for="set-port">Puerto</label><input id="set-port" type="text" inputmode="numeric" placeholder="465"></div>
+          <div>
+            <label for="set-security">Seguridad</label>
+            <select id="set-security"><option value="ssl">SSL (puerto 465)</option><option value="starttls">STARTTLS (puerto 587)</option></select>
+          </div>
+        </div>
+      </div>
+
+      <p id="set-message" class="message" hidden></p>
+      <div class="actions dialog-actions">
+        <button id="set-save" class="primary" type="button">Guardar</button>
+        <button id="set-test" class="secondary" type="button">Guardar y enviar prueba</button>
+        <button id="set-close" class="secondary" type="button">Cerrar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

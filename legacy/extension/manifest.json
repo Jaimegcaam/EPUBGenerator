@@ -1,0 +1,26 @@
+{
+  "manifest_version": 3,
+  "name": "WebNovelCrawler Helper",
+  "version": "1.0.0",
+  "description": "Detect and extract web novel content for EPUB conversion",
+  "permissions": ["activeTab", "scripting", "storage", "cookies"],
+  "host_permissions": ["http://localhost:5000/*", "<all_urls>"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon16.png",
+      "48": "icon48.png",
+      "128": "icon128.png"
+    }
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"]
+    }
+  ],
+  "background": {
+    "service_worker": "background.js"
+  }
+}

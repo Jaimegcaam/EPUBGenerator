@@ -1,0 +1,32 @@
+{
+  "mongtruyen.com": {
+    "name": "Mộng Truyện",
+    "chapter_list_selector": "a[href*='chuong=']",
+    "content_selector": "#noi_dung_truyen",
+    "chapter_name_filter": "chương|chapter|\\d+",
+    "pagination_pattern": "page={n}",
+    "requires_js": true
+  },
+  "truyenfull.live": {
+    "name": "Truyện Full",
+    "chapter_list_selector": "ul.list-chapter a",
+    "content_selector": "#chapter-c",
+    "chapter_name_filter": "chương|chapter|\\d+",
+    "pagination_pattern": "trang-{n}",
+    "requires_js": true
+  },
+  "123truyen.vn": {
+    "name": "123truyen",
+    "chapter_list_selector": "#list-chapter ul.list-chapter a",
+    "content_selector": "#js-truyenkk-read-content",
+    "chapter_name_filter": "chương|chapter|\\d+",
+    "pagination_pattern": "page={n}",
+    "requires_js": true
+  },
+  "novelphoenix.com": {
+    "name": "novelphoenix.com",
+    "chapter_list_selector": "ul.chapter-list li a",
+    "content_selector": "#content",
+    "pagination_pattern": "page={n}"
+  }
+}

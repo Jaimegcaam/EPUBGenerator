@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebNovelCrawler CDP Browser</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #eff6ff; color: #1e3a5f; font-family: "Segoe UI", sans-serif; }
+    main { width: min(640px, calc(100% - 48px)); margin: 32px; padding: 32px; border: 1px solid #bfdbfe; border-radius: 14px; background: white; box-shadow: 0 12px 30px rgba(30, 64, 175, .12); }
+    h1 { margin: 0 0 12px; color: #1d4ed8; font-size: 26px; }
+    h2 { margin: 26px 0 10px; color: #1e40af; font-size: 18px; }
+    p, li { line-height: 1.55; }
+    ol { margin: 0; padding-left: 24px; }
+    li { margin: 9px 0; }
+    code { padding: 2px 5px; border-radius: 4px; background: #e5e7eb; font-family: Consolas, monospace; font-size: .92em; }
+    .port { margin-top: 20px; padding: 10px 12px; border-radius: 8px; background: #dbeafe; font-family: Consolas, monospace; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>WebNovelCrawler CDP Browser</h1>
+    <p>This is the separate Chrome profile used by WebNovelCrawler. Your regular Chrome windows, tabs, and profile are not shared with it.</p>
+    <div class="port">CDP endpoint: http://127.0.0.1:9222</div>
+
+    <h2>Quick tutorial</h2>
+    <ol>
+      <li>Keep this CDP browser window open and visit the novel’s main/index page here.</li>
+      <li>Complete any login, Cloudflare, or other verification in this window before starting a crawl.</li>
+      <li>Open the WebNovelCrawler extension, then select the matching site configuration.</li>
+      <li>In <strong>Settings</strong>, confirm the CDP URL is <code>http://127.0.0.1:9222</code>. Start with 3 shared CDP tabs.</li>
+      <li>In <strong>Crawl</strong>, choose <strong>Crawl All Chapters</strong> for a novel index page, or <strong>Crawl Current Chapter</strong> for the page currently being read.</li>
+      <li>When the job finishes, use the Retry queue in the extension for any skipped chapters, then download the generated file.</li>
+    </ol>
+
+    <p><strong>Tip:</strong> Do not close this CDP browser while a crawl is running. You can use your normal Chrome browser independently.</p>
+  </main>
+</body>
+</html>
